@@ -1,0 +1,22 @@
+{
+  "scope": "Original nine-test Python suite, before adding the advanced batch checks.",
+  "fixtures": [
+    {
+      "file": "sample.docx",
+      "rows": 6,
+      "expected": "examples/word-contacts.csv"
+    },
+    {
+      "file": "sample.pdf",
+      "rows": 7,
+      "expected": "examples/pdf-contacts.csv"
+    }
+  ],
+  "tests_passed": 9,
+  "tests_run": 9,
+  "simultaneous_timestamp": {
+    "writes": 2,
+    "files_preserved": 2
+  },
+  "limits": "Fictional contacts in labelled documents with a text layer. Scanned pages require separate OCR."
+}
