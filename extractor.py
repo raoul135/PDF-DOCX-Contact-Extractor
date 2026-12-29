@@ -19,7 +19,7 @@ def extract_from_docx(file_path):
 def extract_from_pdf(file_path):
     """Extract structured entries from a .pdf file."""
     if not pdfplumber:
-        print("❌ pdfplumber is not installed. Please run: pip install pdfplumber")
+        print("pdfplumber is not installed. Please run: pip install pdfplumber")
         return []
     lines = []
     with pdfplumber.open(file_path) as pdf:
@@ -39,7 +39,8 @@ def extract_structured_data(lines):
             entry = {"Full Name": "", "Job Title": "", "Company": "", "Email": ""}
             entry["Full Name"] = re.sub(r"(?i)^name[\s:.-]*", "", line).strip()
 
-            for j in range(i + 1, len(lines)):
+            j = i + 1
+            while j < len(lines):
                 if re.match(r"(?i)^name[\s:.-]*", lines[j]):
                     break  # stop if next block begins
                 elif re.match(r"(?i)^(title|role|position)[\s:.-]*", lines[j]):
@@ -50,6 +51,7 @@ def extract_structured_data(lines):
                     email_candidate = re.sub(r"(?i)^email[\s:.-]*", "", lines[j]).strip()
                     if "@" in email_candidate:
                         entry["Email"] = email_candidate
+                j += 1
 
             data.append(entry)
             i = j  # jump to next potential block
@@ -61,12 +63,21 @@ def extract_structured_data(lines):
 def save_to_csv(data, base_name="output"):
     """Save the extracted data to a timestamped CSV file."""
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = f"{base_name}_{timestamp}.csv"
-    with open(filename, mode="w", newline="", encoding="utf-8") as file:
+    # Reserve the name atomically, even when two exports start together.
+    suffix = 0
+    while True:
+        counter = f"_{suffix}" if suffix else ""
+        filename = f"{base_name}_{timestamp}{counter}.csv"
+        try:
+            file = open(filename, mode="x", newline="", encoding="utf-8")
+            break
+        except FileExistsError:
+            suffix += 1
+    with file:
         writer = csv.DictWriter(file, fieldnames=["Full Name", "Job Title", "Company", "Email"])
         writer.writeheader()
         writer.writerows(data)
-    print(f"\n✅ Extracted {len(data)} entries and saved to: {filename}")
+    print(f"\nExtracted {len(data)} entries and saved to: {filename}")
 
 def main():
     parser = argparse.ArgumentParser(description="Extract structured data from PDF or DOCX into a CSV.")
@@ -75,25 +86,25 @@ def main():
 
     file_path = args.filepath
     if not os.path.isfile(file_path):
-        print("❌ File does not exist.")
+        print("File does not exist.")
         return
 
     if file_path.lower().endswith(".docx"):
-        print("✅ DOCX file detected. Ready for extraction.")
+        print("DOCX file detected. Ready for extraction.")
         data = extract_from_docx(file_path)
 
     elif file_path.lower().endswith(".pdf"):
-        print("✅ PDF file detected. Ready for extraction.")
+        print("PDF file detected. Ready for extraction.")
         data = extract_from_pdf(file_path)
 
     else:
-        print("❌ Unsupported file type. Use .docx or .pdf")
+        print("Unsupported file type. Use .docx or .pdf")
         return
 
     if data:
         save_to_csv(data)
     else:
-        print("⚠️ No entries found in the document.")
+        print("No entries found in the document.")
 
 if __name__ == "__main__":
     main()

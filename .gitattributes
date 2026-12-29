@@ -1,0 +1,4 @@
+*.pdf binary
+*.docx binary
+*.csv text eol=lf
+extractor.py -text whitespace=cr-at-eol
