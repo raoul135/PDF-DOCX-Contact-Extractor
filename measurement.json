@@ -1,6 +1,36 @@
 {
-  "scope": "Original nine-test Python suite, before adding the advanced batch checks.",
-  "fixtures": [
+  "scope": "Ten fictional supplier documents. Reference review choices are reproduced by tests/test_app.py. Results describe these files only.",
+  "files": {
+    "pdf": 5,
+    "docx": 5
+  },
+  "records": 20,
+  "ready_before_review": 11,
+  "review": {
+    "matching_pairs": 3,
+    "conflicting_addresses": 2,
+    "missing_email": 1,
+    "decisions": "Approve one copy of each matching pair. Hold both conflicting records and the one with no email."
+  },
+  "outputs": {
+    "included": 14,
+    "repeat_removed": 3,
+    "held": 3,
+    "log_rows": 20,
+    "fields": [
+      "Full Name",
+      "Job Title",
+      "Company",
+      "Email"
+    ]
+  },
+  "checks": {
+    "python": "3.12",
+    "command": "python -m unittest discover -s tests -v",
+    "tests_passed": 44,
+    "original_tests_preserved": 12
+  },
+  "baseline": [
     {
       "file": "sample.docx",
       "rows": 6,
@@ -12,11 +42,5 @@
       "expected": "examples/pdf-contacts.csv"
     }
   ],
-  "tests_passed": 9,
-  "tests_run": 9,
-  "simultaneous_timestamp": {
-    "writes": 2,
-    "files_preserved": 2
-  },
-  "limits": "Fictional contacts in labelled documents with a text layer. Scanned pages require separate OCR."
+  "limits": "Labelled text, simple Word tables and clear PDF columns. Image-only pages require OCR outside this tool."
 }

@@ -1,64 +1,46 @@
-import os
-import argparse
-from docx import Document
-import csv
-import re
-from datetime import datetime
+"""Single-document command line utility and compatibility helpers."""
 
-try:
-    import pdfplumber
-except ImportError:
-    pdfplumber = None
+import argparse
+import csv
+from datetime import datetime
+from pathlib import Path
+
+from readers import parse_lines, read_document
+from review import COLUMNS, csv_cell
+
+
+def _clean_rows(records):
+    """The original CLI has no review step. Hold ambiguous rows back from CSV."""
+    result = []
+    for record in records:
+        if record["issues"]:
+            print(f"Held {record['location']} · {' '.join(record['issues'])}")
+        else:
+            result.append(record["fields"])
+    return result
+
+
+def _extract(file_path):
+    result = read_document(file_path)
+    for warning in result["warnings"]:
+        print(f"Warning · {warning}")
+    return _clean_rows(result["records"])
+
 
 def extract_from_docx(file_path):
-    """Extract structured entries from a .docx file."""
-    doc = Document(file_path)
-    lines = [para.text.strip() for para in doc.paragraphs if para.text.strip()]
-    return extract_structured_data(lines)
+    """Read labelled Word paragraphs and simple contact tables."""
+    return _extract(file_path)
+
 
 def extract_from_pdf(file_path):
-    """Extract structured entries from a .pdf file."""
-    if not pdfplumber:
-        print("pdfplumber is not installed. Please run: pip install pdfplumber")
-        return []
-    lines = []
-    with pdfplumber.open(file_path) as pdf:
-        for page in pdf.pages:
-            text = page.extract_text()
-            if text:
-                lines.extend([line.strip() for line in text.split("\n") if line.strip()])
-    return extract_structured_data(lines)
+    """Read labelled PDF contacts from selectable text."""
+    return _extract(file_path)
+
 
 def extract_structured_data(lines):
-    """Extract entries using labeled or block-based formats."""
-    data = []
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        if re.match(r"(?i)^name[\s:.-]*", line):
-            entry = {"Full Name": "", "Job Title": "", "Company": "", "Email": ""}
-            entry["Full Name"] = re.sub(r"(?i)^name[\s:.-]*", "", line).strip()
+    """Read labelled contact blocks from text lines."""
+    return _clean_rows(parse_lines(lines))
 
-            j = i + 1
-            while j < len(lines):
-                if re.match(r"(?i)^name[\s:.-]*", lines[j]):
-                    break  # stop if next block begins
-                elif re.match(r"(?i)^(title|role|position)[\s:.-]*", lines[j]):
-                    entry["Job Title"] = re.sub(r"(?i)^(title|role|position)[\s:.-]*", "", lines[j]).strip()
-                elif re.match(r"(?i)^(company|organization)[\s:.-]*", lines[j]):
-                    entry["Company"] = re.sub(r"(?i)^(company|organization)[\s:.-]*", "", lines[j]).strip()
-                elif re.match(r"(?i)^email[\s:.-]*", lines[j]) or "@" in lines[j]:
-                    email_candidate = re.sub(r"(?i)^email[\s:.-]*", "", lines[j]).strip()
-                    if "@" in email_candidate:
-                        entry["Email"] = email_candidate
-                j += 1
-
-            data.append(entry)
-            i = j  # jump to next potential block
-        else:
-            i += 1
-
-    return data
 
 def save_to_csv(data, base_name="output"):
     """Save the extracted data to a timestamped CSV file."""
@@ -74,37 +56,28 @@ def save_to_csv(data, base_name="output"):
         except FileExistsError:
             suffix += 1
     with file:
-        writer = csv.DictWriter(file, fieldnames=["Full Name", "Job Title", "Company", "Email"])
+        writer = csv.DictWriter(file, fieldnames=COLUMNS)
         writer.writeheader()
-        writer.writerows(data)
+        for row in data:
+            writer.writerow({key: csv_cell(value) for key, value in row.items()})
     print(f"\nExtracted {len(data)} entries and saved to: {filename}")
+
 
 def main():
     parser = argparse.ArgumentParser(description="Extract structured data from PDF or DOCX into a CSV.")
     parser.add_argument("filepath", help="Path to the PDF or DOCX file")
-    args = parser.parse_args()
+    path = Path(parser.parse_args().filepath)
+    if not path.is_file():
+        parser.error("File does not exist.")
+    if path.suffix.lower() not in {".docx", ".pdf"}:
+        parser.error("Unsupported file type. Use .docx or .pdf")
 
-    file_path = args.filepath
-    if not os.path.isfile(file_path):
-        print("File does not exist.")
-        return
-
-    if file_path.lower().endswith(".docx"):
-        print("DOCX file detected. Ready for extraction.")
-        data = extract_from_docx(file_path)
-
-    elif file_path.lower().endswith(".pdf"):
-        print("PDF file detected. Ready for extraction.")
-        data = extract_from_pdf(file_path)
-
-    else:
-        print("Unsupported file type. Use .docx or .pdf")
-        return
-
+    data = _extract(path)
     if data:
         save_to_csv(data)
     else:
-        print("No entries found in the document.")
+        print("No entries available for automatic export.")
+
 
 if __name__ == "__main__":
     main()
